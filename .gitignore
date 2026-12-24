@@ -1,0 +1,8 @@
+*.o
+*.a
+/util/makedefs
+/util/tilemap
+__pycache__/
+*.orig
+*.rej
+/build/
