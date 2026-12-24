@@ -1,0 +1,34 @@
+# Vulture (NetHack 3.4.3 with the Vulture's Eye interface) on the Pandory DX
+
+SDL 1.2 + sdl12-compat (the shipped `libSDL-1.2.so.0`), built with the Linaro GCC 6.3.1 toolchain.
+
+## Build (on the PC; needs `/opt/pandorydx`, bison, flex, qemu-user-static, git)
+
+    sh ports/pandory/deps.sh --out /opt/pandorydx/ports/vulture/deps   # SDL_mixer 1.2, SDL_ttf 1.2, libtheora, ogg/vorbis/png (once)
+    sh ports/pandory/build.sh  --deps /opt/pandorydx/ports/vulture/deps/arm --out /opt/pandorydx/ports/vulture/build
+    sh ports/pandory/package.sh                                         # dist/vulture.zip + audit
+
+The data tools (`makedefs`, `lev_comp`, `dgn_comp`, `dlb`) are built for ARM and run under qemu, so the level files match the game's struct sizes.
+
+## Controls (cabinet)
+
+USB keyboard and mouse play as on the PC. When no USB keyboard is found, the cabinet buttons drive a mouse pointer
+(`VULTURE_PAD=on|off|auto`):
+
+| Button | Does |
+|---|---|
+| Arrows (P2: PgUp/PgDn/Home/End) | move the pointer, faster the longer they are held |
+| A (P2 K) | left click |
+| B (P2 L) | right click |
+| Select I (P2 9) | Escape |
+| Start 1 (P2 2) held + D (P2 N) | quit ("Save and quit?") |
+| C, E, F, M, O, P, Start alone | nothing |
+
+## Tests (host, PC SDL; `sh ports/pandory/tests/build_host.sh --test` first)
+
+* `tests/buttons_test.sh`: every cabinet button through the game's input path for both players; `MUTANT=1|2|3` must FAIL.
+* `tests/keyboard_test.sh`: with a keyboard, A and B stay the game's own keys; with the pad on they only make mouse buttons.
+
+## Resolutions
+
+640x480: native. 1280x720: GPU-scaled by sdl12-compat to 960x720 (aspect kept). CRT sizes (under 640x480): not supported.

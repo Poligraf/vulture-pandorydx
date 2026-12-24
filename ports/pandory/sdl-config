@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stand-in for sdl-config: SDL 1.2 headers and the device's sdl12-compat (playbook 19)
+PDX="${PANDORY_SDK:-/opt/pandorydx}"
+case "$1" in
+  --cflags) echo "-I$PDX/ports/.cache/sdl12-inc/SDL -D_REENTRANT" ;;
+  --libs)   echo "$PDX/precompiles_sdl1_with_gl4es/libSDL-1.2.so.0" ;;
+  --version) echo 1.2.15 ;;
+esac
