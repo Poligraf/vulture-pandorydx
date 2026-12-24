@@ -95,8 +95,8 @@
  *		Ralf Brown, 7/26/89 (from v2.3 hack of 10/10/88)
  */
 
-/* #define NO_FILE_LINKS */	/* if no hard links */
-/* #define LOCKDIR "/usr/games/lib/nethackdir" */	/* where to put locks */
+#define NO_FILE_LINKS	/* pandorydx: the game folder is on a FAT USB stick, which has no hard links */
+#define LOCKDIR "."	/* pandorydx: lock files go in the game folder (the launcher cd's there) */
 
 /*
  * If you want the static parts of your playground on a read-only file

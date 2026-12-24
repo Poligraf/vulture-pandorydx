@@ -20,19 +20,19 @@ ifndef SDL_CFLAGS
 	SDL_CFLAGS = $(shell $(SDL_CONFIG) --cflags)
 endif
 
-CFLAGS := $(BASECFLAGS) $(SDL_CFLAGS) -DUSE_SDL_SYSCALLS -g3 -Wall
+override CFLAGS := $(BASECFLAGS) $(SDL_CFLAGS) -DUSE_SDL_SYSCALLS -Wall
 
 ifeq ($(BUILD), nethack)
 	BUILDDIR := build_nethack
-	CFLAGS += -DVULTURE_NETHACK
+	override CFLAGS += -DVULTURE_NETHACK
 else
 	ifeq ($(BUILD), slashem)
 		BUILDDIR := build_slashem
-		CFLAGS += -DVULTURE_SLASHEM
+		override CFLAGS += -DVULTURE_SLASHEM
 	else
 		ifeq ($(BUILD), unnethack)
 			BUILDDIR := build_unnethack
-			CFLAGS += -DVULTURE_UNNETHACK
+			override CFLAGS += -DVULTURE_UNNETHACK
 		else
 			$(error No valid variant supplied in BUILD!)
 		endif
@@ -43,7 +43,8 @@ endif
 OUTPUT_OBJ := $(BUILDDIR)/vulture.o
 
 
-NHDIR := ../$(BUILD)
+# in this tree the game sources are two levels up (win/vulture/ is inside the NetHack tree)
+NHDIR ?= ../..
 NHSRC := $(NHDIR)/src
 INCLUDE := -I $(NHDIR)/include/  -I . -I $(BUILDDIR)/
 
@@ -77,9 +78,7 @@ $(OUTPUT_OBJ): $(VOBJ)
 $(BUILDDIR)/vulture_tileconfig.parser.cpp $(BUILDDIR)/vulture_tileconfig.parser.h: vulture_tileconfig.parser.y
 	@echo generating parser
 	@mkdir -p $(BUILDDIR)/winclass
-	@bison -d vulture_tileconfig.parser.y -o $(BUILDDIR)/vulture_tileconfig.parser.tmp.cpp
-	@mv $(BUILDDIR)/vulture_tileconfig.parser.tmp.cpp $(BUILDDIR)/vulture_tileconfig.parser.cpp
-	@mv $(BUILDDIR)/vulture_tileconfig.parser.tmp.hpp $(BUILDDIR)/vulture_tileconfig.parser.h
+	@bison --defines=$(BUILDDIR)/vulture_tileconfig.parser.h -o $(BUILDDIR)/vulture_tileconfig.parser.cpp vulture_tileconfig.parser.y
 
 $(BUILDDIR)/vulture_tileconfig.lexer.cpp: vulture_tileconfig.lexer.l
 	@echo generating lexer
