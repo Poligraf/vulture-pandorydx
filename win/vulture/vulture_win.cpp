@@ -11,6 +11,9 @@ extern "C" {
 #include "vulture_sdl.h"
 #include "vulture_mou.h"
 #include "vulture_main.h"
+#ifdef VULTURE_PANDORY
+#include "vulture_pandory.h"
+#endif
 #include "vulture_opt.h"
 
 #include "winclass/button.h"
@@ -135,6 +138,15 @@ void vulture_event_dispatcher(void * result, int resulttype, window * topwin)
 	/* nothing queued, do normal event processing */
 	if (!topwin)
 		topwin = ROOTWIN;
+
+#ifdef VULTURE_PANDORY
+	/* tell the pad whether the map is what is waiting for a command (hero mode steps the hero only then) */
+	struct pandory_focus {
+		int saved;
+		pandory_focus(int now) : saved(vulture_pandory_map_focus) { vulture_pandory_map_focus = now; }
+		~pandory_focus() { vulture_pandory_map_focus = saved; }
+	} pandory_focus_guard(topwin == ROOTWIN && resulttype == V_RESPOND_POSKEY);
+#endif
 
 	if (!vulture_whatis_singleshot)
 		/* no need to suppress messages now... */

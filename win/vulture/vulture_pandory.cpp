@@ -159,6 +159,9 @@ static int test_filter(SDL_Event *e)
 		}
 		free(nm);
 		return 1; }
+	case 'm':
+		fprintf(stderr, "TEST: mark %s\n", (char *)e->user.data1);
+		e->type = 0; return 1;
 	case 'p':
 		fprintf(stderr, "TEST: pointer %d %d\n", ptr_x, ptr_y);
 		e->type = 0; return 1;
@@ -178,6 +181,13 @@ static int test_filter(SDL_Event *e)
 #endif
 
 static struct pad_assist assist;
+static struct pad_hero hero;
+#ifdef VULTURE_TEST
+static int mutant;                          /* 4: no diagonal assist, 5: hero mode ignores which window has the focus */
+#endif
+static volatile int hero_mode;              /* 1: the arrows step the hero while the map has the keyboard focus */
+volatile int vulture_pandory_map_focus;     /* set by the event dispatcher: 1 while the map (not a menu or dialog) is waiting for a command */
+static const int hero_keys[3][3] = { { SDLK_KP7, SDLK_KP8, SDLK_KP9 }, { SDLK_KP4, 0, SDLK_KP6 }, { SDLK_KP1, SDLK_KP2, SDLK_KP3 } };
 
 static Uint32 pad_tick(Uint32 interval, void *param)
 {
@@ -189,7 +199,30 @@ static Uint32 pad_tick(Uint32 interval, void *param)
 
 	SDL_LockMutex(padlock);
 	pad_direction(&pad, &dx, &dy);
+#ifdef VULTURE_TEST
+	if (mutant != 4)
+#endif
 	pad_assist_tick(&assist, dx, dy, &dx, &dy);
+	if (hero_mode && (vulture_pandory_map_focus
+#ifdef VULTURE_TEST
+	                  || mutant == 5
+#endif
+	    )) {
+		/* hero mode: the same direction steps the hero with the keypad key Vulture already understands */
+		if (pad_hero_step(&hero, dx, dy, (int)now)) {
+			SDL_Event e;
+			int sym = hero_keys[dy + 1][dx + 1];
+			memset(&e, 0, sizeof e);
+			e.type = SDL_KEYDOWN; e.key.state = SDL_PRESSED; e.key.keysym.sym = (SDLKey)sym;
+			SDL_PushEvent(&e);
+			e.type = SDL_KEYUP; e.key.state = SDL_RELEASED;
+			SDL_PushEvent(&e);
+		}
+		moving = 0;
+		SDL_UnlockMutex(padlock);
+		return interval;
+	}
+	pad_hero_step(&hero, 0, 0, 0);
 	if (dx || dy) {
 		if (!moving) { moving = 1; held_since = now; }
 		step = pad_speed((int)(now - held_since));
@@ -221,11 +254,13 @@ void vulture_pandory_init(void)
 	keys.up2 = SDLK_PAGEUP; keys.down2 = SDLK_PAGEDOWN; keys.left2 = SDLK_HOME; keys.right2 = SDLK_END;
 	keys.a = SDLK_a; keys.b = SDLK_b; keys.d = SDLK_d;
 	keys.a2 = SDLK_k; keys.b2 = SDLK_l; keys.d2 = SDLK_n;
-	keys.unused[0] = SDLK_c; keys.unused[1] = SDLK_e; keys.unused[2] = SDLK_f; keys.unused[3] = SDLK_m; keys.unused[4] = SDLK_o; keys.unused[5] = SDLK_p;
+	keys.toggle = SDLK_c; keys.toggle2 = SDLK_m;
+	keys.unused[0] = SDLK_e; keys.unused[1] = SDLK_f; keys.unused[2] = SDLK_o; keys.unused[3] = SDLK_p;
 	keys.start = SDLK_1; keys.start2 = SDLK_2; keys.select = SDLK_i; keys.select2 = SDLK_9;
 
 #ifdef VULTURE_TEST
 	/* mutants for the button test: the test must fail on each of them */
+	mutant = getenv("VULTURE_MUTANT") ? atoi(getenv("VULTURE_MUTANT")) : 0;
 	if (getenv("VULTURE_MUTANT") && atoi(getenv("VULTURE_MUTANT")) == 1) { int t = keys.a; keys.a = keys.b; keys.b = t; }   /* A and B swapped */
 	if (getenv("VULTURE_MUTANT") && atoi(getenv("VULTURE_MUTANT")) == 2) keys.d = 0;                                          /* quit unmapped */
 	if (getenv("VULTURE_MUTANT") && atoi(getenv("VULTURE_MUTANT")) == 3) { int t = keys.left; keys.left = keys.right; keys.right = t; }  /* left/right swapped */
@@ -244,6 +279,7 @@ void vulture_pandory_init(void)
 #ifdef VULTURE_TEST
 	test_load();
 #endif
+	if (getenv("VULTURE_PAD_HERO") && atoi(getenv("VULTURE_PAD_HERO")) == 1) hero_mode = 1;
 	padtimer = SDL_AddTimer(16, pad_tick, NULL);
 }
 
@@ -313,6 +349,12 @@ int vulture_pandory_filter(SDL_Event *e)
 		e->key.state = act == PAD_ESC_DOWN ? SDL_PRESSED : SDL_RELEASED;
 		e->key.keysym.sym = SDLK_ESCAPE; e->key.keysym.unicode = 27; e->key.keysym.mod = KMOD_NONE;
 		vulture_test_note("escape", act == PAD_ESC_DOWN, 0);
+		return 1;
+	case PAD_TOGGLE:
+		hero_mode = !hero_mode;
+		fprintf(stderr, "pad: %s mode\n", hero_mode ? "hero (arrows step the hero)" : "pointer (arrows move the pointer)");
+		vulture_test_note("mode", hero_mode, 0);
+		e->type = 0;
 		return 1;
 	case PAD_QUIT:
 		memset(e, 0, sizeof *e);

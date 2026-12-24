@@ -22,7 +22,8 @@ USB keyboard and mouse play as on the PC. When no USB keyboard is found, the cab
 | B (P2 L) | right click |
 | Select I (P2 9) | Escape |
 | Start 1 (P2 2) held + D (P2 N) | quit ("Save and quit?") |
-| C, E, F, M, O, P, Start alone | nothing |
+| C (P2 M) | switch pointer mode <-> hero mode (arrows step the hero while the map has the focus; `VULTURE_PAD_HERO=1` starts in it) |
+| E, F, O, P, Start alone | nothing |
 
 Start held + D also quits when a USB keyboard is plugged in (the rest of the pad is off then). Diagonal assist: a single direction waits 32 ms for a second key, and a diagonal lasts 48 ms after one key is released.
 
@@ -30,6 +31,7 @@ Start held + D also quits when a USB keyboard is plugged in (the rest of the pad
 
 * `tests/buttons_test.sh`: every cabinet button through the game's input path for both players; `MUTANT=1|2|3` must FAIL.
 * `tests/pad_unit_test.c`: the pure pad logic (assist, chords); build with `cc -I../../../win/vulture`; mutants by editing a copy of the header must fail.
+* `tests/hero_test.sh`: hero mode in the game (every direction moves the hero exactly that way on the isometric screen, repeat while held, dialogs keep the pointer); `MUTANT=4|5` must FAIL.
 * `tests/keyboard_test.sh`: with a keyboard, A and B stay the game's own keys; with the pad on they only make mouse buttons.
 
 ## Resolutions

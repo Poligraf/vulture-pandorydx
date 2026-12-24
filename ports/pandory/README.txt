@@ -16,8 +16,13 @@ CABINET ONLY (no keyboard plugged in): joystick and buttons are the mouse
   B (P2: L)       right mouse button (the context menu of what is under the pointer)
   Select          Escape
   Start + D       leave the game (it asks "Save and quit?", answer with the pointer)
-  C, E, F, Start alone: nothing.
+  C (P2: M)       switch between POINTER mode and HERO mode (see below)
+  E, F, Start alone: nothing.
   With a USB keyboard plugged in the pad is off and every key goes to the game. VULTURE_PAD=on|off in the launcher forces it.
+  HERO mode (press C once; press it again to go back): while the map is waiting for a command the arrows step the hero
+  one square, in the direction you push on the screen (up goes up on the screen, diagonals work too). Hold to keep walking.
+  Menus and questions always use the pointer, whatever the mode. A and B stay the mouse buttons. The mode is shown in vulture.log.
+  Start in hero mode from the start: put VULTURE_PAD_HERO=1 in the launcher.
   Diagonals: the pointer waits a moment (1/30 s) before it starts, so both stick directions can arrive, and keeps a diagonal for
   a moment when one direction is let go first. This evens out a stick that closes its two switches a little apart.
 

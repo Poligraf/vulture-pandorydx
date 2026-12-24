@@ -6,7 +6,8 @@
  *   A (P2: K)       left mouse button         B (P2: L)   right mouse button
  *   Select I/9      Escape key
  *   Start 1/2 held + D (P2: N)   leave the game (the game asks "Save and quit?")
- *   C, E, F, M, O, P, Start alone: nothing
+ *   C (P2: M)       switch between "pointer" and "hero" mode (hero mode: the arrows step the hero, see pad_hero below)
+ *   E, F, O, P, Start alone: nothing
  * A key keeps the meaning it had when it went down until it comes up again (a held key never sticks).
  */
 #ifndef VULTURE_PANDORY_PAD_H
@@ -16,7 +17,8 @@
 struct pad_keys {
 	int up, down, left, right, up2, down2, left2, right2;
 	int a, b, a2, b2, d, d2, start, start2, select, select2;
-	int unused[6];                     /* C, E, F, M, O, P: used up, they do nothing */
+	int toggle, toggle2;               /* C, M: pointer mode <-> hero mode */
+	int unused[6];                     /* E, F, O, P (and any other listed): used up, they do nothing */
 };
 
 enum pad_action {
@@ -24,7 +26,8 @@ enum pad_action {
 	PAD_PASS,           /* not a cabinet key (or pad mode is off): give it to the game unchanged */
 	PAD_LEFT_DOWN, PAD_LEFT_UP, PAD_RIGHT_DOWN, PAD_RIGHT_UP,
 	PAD_ESC_DOWN, PAD_ESC_UP,
-	PAD_QUIT
+	PAD_QUIT,
+	PAD_TOGGLE          /* C / M: switch between pointer mode and hero mode */
 };
 
 #define PAD_MAXKEYS 32
@@ -93,7 +96,7 @@ static inline enum pad_action pad_key(struct pad_state *s, const struct pad_keys
 		if (idx < 0) {
 			/* a key we never saw go down: if it is a cabinet key keep it away from the game, else pass it */
 			if (pad_dir_of(k, key) >= 0 || key == k->a || key == k->a2 || key == k->b || key == k->b2 || key == k->d ||
-			    key == k->d2 || pad_is_unused(k, key) || key == k->start || key == k->start2 || key == k->select || key == k->select2)
+			    key == k->d2 || key == k->toggle || key == k->toggle2 || pad_is_unused(k, key) || key == k->start || key == k->start2 || key == k->select || key == k->select2)
 				return PAD_NONE;
 			return PAD_PASS;
 		}
@@ -118,6 +121,7 @@ static inline enum pad_action pad_key(struct pad_state *s, const struct pad_keys
 	else if (key == k->select || key == k->select2)   meaning = PAD_ESC_DOWN;
 	else if (key == k->start || key == k->start2)     meaning = PAD_START_MARK;
 	else if (key == k->d || key == k->d2)             meaning = PAD_QUIT;
+	else if (key == k->toggle || key == k->toggle2)   meaning = PAD_TOGGLE;
 	else if (pad_is_unused(k, key))                   meaning = PAD_NONE;
 	else return PAD_PASS;
 
@@ -147,6 +151,10 @@ static inline enum pad_action pad_key(struct pad_state *s, const struct pad_keys
 		/* the quit has been given; its key-up is used up quietly */
 		s->down[s->ndown - 1][1] = PAD_NONE;
 		return PAD_QUIT;
+	}
+	if (meaning == PAD_TOGGLE) {
+		s->down[s->ndown - 1][1] = PAD_NONE;     /* its key-up is used up quietly too */
+		return PAD_TOGGLE;
 	}
 	return (enum pad_action)meaning;
 }
@@ -186,6 +194,24 @@ static inline void pad_assist_tick(struct pad_assist *a, int dx, int dy, int *ox
 	if (dx != 0 && dy == 0 && a->grace > 0 && a->gdx == dx) { a->grace--; *ox = a->gdx; *oy = a->gdy; }
 	else if (dy != 0 && dx == 0 && a->grace > 0 && a->gdy == dy) { a->grace--; *ox = a->gdx; *oy = a->gdy; }
 	else if (a->grace > 0 && (dx || dy)) a->grace = 0;   /* the other axis was let go and another taken: a new direction */
+}
+
+/* Hero mode (carried over from GnollHack's pad design, "aim and confirm" stepping): the assisted direction steps the hero one square
+ * at once, goes on stepping after PAD_HERO_FIRST ms while it is held, then every PAD_HERO_EVERY ms.  A new direction (another
+ * sector) steps at once and restarts the delay; letting go stops.  Returns 1 when a step is due now. */
+#define PAD_HERO_FIRST 320
+#define PAD_HERO_EVERY 120
+struct pad_hero { int dx, dy; int due; };
+
+static inline int pad_hero_step(struct pad_hero *h, int dx, int dy, int now_ms)
+{
+	if (!dx && !dy) { h->dx = h->dy = 0; return 0; }
+	if (dx != h->dx || dy != h->dy) {            /* a new direction: step now */
+		h->dx = dx; h->dy = dy; h->due = now_ms + PAD_HERO_FIRST;
+		return 1;
+	}
+	if (now_ms - h->due >= 0) { h->due = now_ms + PAD_HERO_EVERY; return 1; }
+	return 0;
 }
 
 /* pointer speed in pixels per 16 ms tick after the arrows were held for held_ms: slow to place it exactly, fast to cross the screen */

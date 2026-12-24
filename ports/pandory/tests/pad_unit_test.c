@@ -6,7 +6,7 @@
 static int fails;
 #define CHECK(c, name) do { if (c) printf("PASS: %s\n", name); else { printf("FAIL: %s\n", name); fails++; } } while (0)
 static struct pad_keys K = { .up = 1, .down = 2, .left = 3, .right = 4, .up2 = 11, .down2 = 12, .left2 = 13, .right2 = 14,
-	.a = 'a', .b = 'b', .d = 'd', .a2 = 'k', .b2 = 'l', .d2 = 'n', .start = '1', .start2 = '2', .select = 'i', .select2 = '9' };
+	.toggle = 'c', .toggle2 = 'm', .a = 'a', .b = 'b', .d = 'd', .a2 = 'k', .b2 = 'l', .d2 = 'n', .start = '1', .start2 = '2', .select = 'i', .select2 = '9' };
 
 /* run the assist for a list of (dx,dy) per tick and return the moves as a string of x/y pairs */
 static void run(const int in[][2], int n, int out[][2])
@@ -52,6 +52,23 @@ int main(void)
 	  CHECK(pad_key(&s, &K, 'a', 1) == PAD_LEFT_DOWN && pad_key(&s, &K, 'a', 0) == PAD_LEFT_UP, "pad on: A is the left button");
 	  pad_key(&s, &K, '1', 1);
 	  CHECK(pad_key(&s, &K, 'd', 1) == PAD_QUIT, "pad on: Start + D quits"); }
+	/* 8. the mode key and the other buttons */
+	{ struct pad_state s; pad_reset(&s, 1);
+	  CHECK(pad_key(&s, &K, 'c', 1) == PAD_TOGGLE, "pad on: C switches the mode");
+	  CHECK(pad_key(&s, &K, 'c', 0) == PAD_NONE, "pad on: C's key-up is used up");
+	  CHECK(pad_key(&s, &K, 'm', 1) == PAD_TOGGLE, "pad on: player 2's M switches the mode");
+	  pad_key(&s, &K, 'm', 0);
+	  pad_reset(&s, 0);
+	  CHECK(pad_key(&s, &K, 'c', 1) == PAD_PASS, "keyboard mode: C is the game's key"); }
+	/* 9. hero stepping: a step at once, repeat after PAD_HERO_FIRST, then every PAD_HERO_EVERY; a new direction steps at once */
+	{ struct pad_hero h; int t, steps = 0, first = -1, second = -1; memset(&h, 0, sizeof h);
+	  for (t = 0; t <= 1000; t += 16) if (pad_hero_step(&h, 1, 0, t)) { steps++; if (first < 0) first = t; else if (second < 0) second = t; }
+	  CHECK(first == 0, "hero: the first step is at once");
+	  CHECK(second >= PAD_HERO_FIRST && second < PAD_HERO_FIRST + 32, "hero: the repeat starts after the first delay");
+	  CHECK(steps >= 6 && steps <= 9, "hero: then about one step per 120 ms");
+	  CHECK(pad_hero_step(&h, 0, 0, 1010) == 0 && pad_hero_step(&h, 1, 0, 1020) == 1, "hero: letting go and pressing again steps at once");
+	  CHECK(pad_hero_step(&h, 1, 1, 1030) == 1, "hero: a new direction steps at once");
+	  CHECK(pad_hero_step(&h, 1, 1, 1040) == 0, "hero: and does not step twice in a row"); }
 	(void)moved;
 	printf(fails ? "PAD UNIT TEST FAILED (%d)\n" : "PAD UNIT TEST OK\n", fails);
 	return fails != 0;
