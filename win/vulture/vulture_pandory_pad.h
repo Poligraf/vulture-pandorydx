@@ -7,7 +7,9 @@
  *   Select I/9      Escape key
  *   Start 1/2 held + D (P2: N)   leave the game (the game asks "Save and quit?")
  *   C (P2: M)       switch between "pointer" and "hero" mode (hero mode: the arrows step the hero, see pad_hero below)
- *   E, F, O, P, Start alone: nothing
+ *   D (P2: N)       kick     E (P2: O)  quaff     F (P2: P)  zap     (NetHack's own commands, sent only while the map waits for one)
+ *   Start held + A (P2: K) pick up   + B (P2: L) search/wait   + C (P2: M) apply     (a chord is decided when the key goes down)
+ *   Start alone: nothing
  * A key keeps the meaning it had when it went down until it comes up again (a held key never sticks).
  */
 #ifndef VULTURE_PANDORY_PAD_H
@@ -18,7 +20,8 @@ struct pad_keys {
 	int up, down, left, right, up2, down2, left2, right2;
 	int a, b, a2, b2, d, d2, start, start2, select, select2;
 	int toggle, toggle2;               /* C, M: pointer mode <-> hero mode */
-	int unused[6];                     /* E, F, O, P (and any other listed): used up, they do nothing */
+	int quaff, quaff2, zap, zap2;      /* E, F: quaff, zap (D alone kicks) */
+	int unused[6];                     /* any keys listed here are used up, they do nothing (none now) */
 };
 
 enum pad_action {
@@ -27,7 +30,9 @@ enum pad_action {
 	PAD_LEFT_DOWN, PAD_LEFT_UP, PAD_RIGHT_DOWN, PAD_RIGHT_UP,
 	PAD_ESC_DOWN, PAD_ESC_UP,
 	PAD_QUIT,
-	PAD_TOGGLE          /* C / M: switch between pointer mode and hero mode */
+	PAD_TOGGLE,         /* C / M: switch between pointer mode and hero mode */
+	PAD_CMD_KICK, PAD_CMD_QUAFF, PAD_CMD_ZAP,  /* D alone, E, F (P2: N, O, P): a NetHack command for the map */
+	PAD_CMD_PICKUP, PAD_CMD_SEARCH, PAD_CMD_APPLY  /* Start held + A, B, C */
 };
 
 #define PAD_MAXKEYS 32
@@ -96,7 +101,7 @@ static inline enum pad_action pad_key(struct pad_state *s, const struct pad_keys
 		if (idx < 0) {
 			/* a key we never saw go down: if it is a cabinet key keep it away from the game, else pass it */
 			if (pad_dir_of(k, key) >= 0 || key == k->a || key == k->a2 || key == k->b || key == k->b2 || key == k->d ||
-			    key == k->d2 || key == k->toggle || key == k->toggle2 || pad_is_unused(k, key) || key == k->start || key == k->start2 || key == k->select || key == k->select2)
+			    key == k->d2 || key == k->toggle || key == k->toggle2 || key == k->quaff || key == k->quaff2 || key == k->zap || key == k->zap2 || pad_is_unused(k, key) || key == k->start || key == k->start2 || key == k->select || key == k->select2)
 				return PAD_NONE;
 			return PAD_PASS;
 		}
@@ -122,6 +127,8 @@ static inline enum pad_action pad_key(struct pad_state *s, const struct pad_keys
 	else if (key == k->start || key == k->start2)     meaning = PAD_START_MARK;
 	else if (key == k->d || key == k->d2)             meaning = PAD_QUIT;
 	else if (key == k->toggle || key == k->toggle2)   meaning = PAD_TOGGLE;
+	else if (key == k->quaff || key == k->quaff2)     meaning = PAD_CMD_QUAFF;
+	else if (key == k->zap || key == k->zap2)         meaning = PAD_CMD_ZAP;
 	else if (pad_is_unused(k, key))                   meaning = PAD_NONE;
 	else return PAD_PASS;
 
@@ -135,9 +142,19 @@ static inline enum pad_action pad_key(struct pad_state *s, const struct pad_keys
 	}
 
 	if (meaning == PAD_QUIT && !s->start_held) {
-		/* D without Start does nothing; remember it so its key-up is swallowed too */
+		/* D without Start kicks; its key-up is used up quietly */
 		s->down[s->ndown][0] = key; s->down[s->ndown][1] = PAD_NONE; s->ndown++;
-		return PAD_NONE;
+		return PAD_CMD_KICK;
+	}
+	if (s->start_held > 0) {
+		/* Start held: A, B and C are commands instead of their usual jobs (decided now, so a held key never changes meaning) */
+		if (meaning == PAD_LEFT_DOWN)  meaning = PAD_CMD_PICKUP;
+		else if (meaning == PAD_RIGHT_DOWN) meaning = PAD_CMD_SEARCH;
+		else if (meaning == PAD_TOGGLE)     meaning = PAD_CMD_APPLY;
+	}
+	if (meaning == PAD_CMD_QUAFF || meaning == PAD_CMD_ZAP || meaning == PAD_CMD_PICKUP || meaning == PAD_CMD_SEARCH || meaning == PAD_CMD_APPLY) {
+		s->down[s->ndown][0] = key; s->down[s->ndown][1] = PAD_NONE; s->ndown++;
+		return (enum pad_action)meaning;
 	}
 
 	s->down[s->ndown][0] = key; s->down[s->ndown][1] = meaning; s->ndown++;

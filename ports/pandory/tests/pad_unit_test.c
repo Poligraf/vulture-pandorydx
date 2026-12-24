@@ -6,7 +6,7 @@
 static int fails;
 #define CHECK(c, name) do { if (c) printf("PASS: %s\n", name); else { printf("FAIL: %s\n", name); fails++; } } while (0)
 static struct pad_keys K = { .up = 1, .down = 2, .left = 3, .right = 4, .up2 = 11, .down2 = 12, .left2 = 13, .right2 = 14,
-	.toggle = 'c', .toggle2 = 'm', .a = 'a', .b = 'b', .d = 'd', .a2 = 'k', .b2 = 'l', .d2 = 'n', .start = '1', .start2 = '2', .select = 'i', .select2 = '9' };
+	.toggle = 'c', .toggle2 = 'm', .quaff = 'e', .quaff2 = 'o', .zap = 'f', .zap2 = 'p', .a = 'a', .b = 'b', .d = 'd', .a2 = 'k', .b2 = 'l', .d2 = 'n', .start = '1', .start2 = '2', .select = 'i', .select2 = '9' };
 
 /* run the assist for a list of (dx,dy) per tick and return the moves as a string of x/y pairs */
 static void run(const int in[][2], int n, int out[][2])
@@ -69,6 +69,32 @@ int main(void)
 	  CHECK(pad_hero_step(&h, 0, 0, 1010) == 0 && pad_hero_step(&h, 1, 0, 1020) == 1, "hero: letting go and pressing again steps at once");
 	  CHECK(pad_hero_step(&h, 1, 1, 1030) == 1, "hero: a new direction steps at once");
 	  CHECK(pad_hero_step(&h, 1, 1, 1040) == 0, "hero: and does not step twice in a row"); }
+	/* 10. kick, quaff and zap */
+	{ struct pad_state s; pad_reset(&s, 1);
+	  CHECK(pad_key(&s, &K, 'd', 1) == PAD_CMD_KICK && pad_key(&s, &K, 'd', 0) == PAD_NONE, "D alone kicks, its key-up is used up");
+	  CHECK(pad_key(&s, &K, 'e', 1) == PAD_CMD_QUAFF && pad_key(&s, &K, 'e', 0) == PAD_NONE, "E quaffs");
+	  CHECK(pad_key(&s, &K, 'f', 1) == PAD_CMD_ZAP && pad_key(&s, &K, 'f', 0) == PAD_NONE, "F zaps");
+	  CHECK(pad_key(&s, &K, 'n', 1) == PAD_CMD_KICK && pad_key(&s, &K, 'o', 1) == PAD_CMD_QUAFF && pad_key(&s, &K, 'p', 1) == PAD_CMD_ZAP, "player 2: N kicks, O quaffs, P zaps");
+	  pad_reset(&s, 1); pad_key(&s, &K, '1', 1);
+	  CHECK(pad_key(&s, &K, 'd', 1) == PAD_QUIT, "Start held + D still quits, it does not kick");
+	  pad_reset(&s, 1);
+	  CHECK(pad_key(&s, &K, 'e', 1) == PAD_CMD_QUAFF && pad_key(&s, &K, 'e', 1) == PAD_NONE, "a repeat of a held command key does nothing");
+	  pad_reset(&s, 0);
+	  CHECK(pad_key(&s, &K, 'e', 1) == PAD_PASS && pad_key(&s, &K, 'f', 1) == PAD_PASS, "keyboard mode: E and F are the game's keys"); }
+	/* 11. Start chords */
+	{ struct pad_state s; pad_reset(&s, 1);
+	  CHECK(pad_key(&s, &K, 'a', 1) == PAD_LEFT_DOWN && pad_key(&s, &K, 'a', 0) == PAD_LEFT_UP, "no Start: A is still the left button");
+	  pad_key(&s, &K, '1', 1);
+	  CHECK(pad_key(&s, &K, 'a', 1) == PAD_CMD_PICKUP && pad_key(&s, &K, 'a', 0) == PAD_NONE, "Start + A picks up");
+	  CHECK(pad_key(&s, &K, 'b', 1) == PAD_CMD_SEARCH && pad_key(&s, &K, 'b', 0) == PAD_NONE, "Start + B searches");
+	  CHECK(pad_key(&s, &K, 'c', 1) == PAD_CMD_APPLY && pad_key(&s, &K, 'c', 0) == PAD_NONE, "Start + C applies");
+	  pad_key(&s, &K, '1', 0);
+	  CHECK(pad_key(&s, &K, 'c', 1) == PAD_TOGGLE, "Start let go: C switches the mode again");
+	  pad_reset(&s, 1); pad_key(&s, &K, '2', 1);
+	  CHECK(pad_key(&s, &K, 'k', 1) == PAD_CMD_PICKUP && pad_key(&s, &K, 'l', 1) == PAD_CMD_SEARCH && pad_key(&s, &K, 'm', 1) == PAD_CMD_APPLY, "player 2: Start + K, L, M");
+	  /* a button held before Start keeps the meaning it went down with */
+	  pad_reset(&s, 1); pad_key(&s, &K, 'a', 1); pad_key(&s, &K, '1', 1);
+	  CHECK(pad_key(&s, &K, 'a', 0) == PAD_LEFT_UP, "A held before Start: its key-up is still the left button's"); }
 	(void)moved;
 	printf(fails ? "PAD UNIT TEST FAILED (%d)\n" : "PAD UNIT TEST OK\n", fails);
 	return fails != 0;

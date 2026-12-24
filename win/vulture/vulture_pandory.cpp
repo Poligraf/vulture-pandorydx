@@ -181,6 +181,7 @@ static int test_filter(SDL_Event *e)
 #endif
 
 static struct pad_assist assist;
+static int auto_off;                        /* VULTURE_PAD=auto: the first non-cabinet key (a real keyboard in use) turns the pad off */
 static struct pad_hero hero;
 #ifdef VULTURE_TEST
 static int mutant;                          /* 4: no diagonal assist, 5: hero mode ignores which window has the focus */
@@ -255,7 +256,10 @@ void vulture_pandory_init(void)
 	keys.a = SDLK_a; keys.b = SDLK_b; keys.d = SDLK_d;
 	keys.a2 = SDLK_k; keys.b2 = SDLK_l; keys.d2 = SDLK_n;
 	keys.toggle = SDLK_c; keys.toggle2 = SDLK_m;
-	keys.unused[0] = SDLK_e; keys.unused[1] = SDLK_f; keys.unused[2] = SDLK_o; keys.unused[3] = SDLK_p;
+	keys.quaff = SDLK_e; keys.quaff2 = SDLK_o; keys.zap = SDLK_f; keys.zap2 = SDLK_p;
+#ifdef VULTURE_TEST
+	if (getenv("VULTURE_MUTANT") && atoi(getenv("VULTURE_MUTANT")) == 7) { int t = keys.quaff; keys.quaff = keys.zap; keys.zap = t; }   /* E and F swapped */
+#endif
 	keys.start = SDLK_1; keys.start2 = SDLK_2; keys.select = SDLK_i; keys.select2 = SDLK_9;
 
 #ifdef VULTURE_TEST
@@ -268,11 +272,16 @@ void vulture_pandory_init(void)
 	kb = usb_keyboard_present(why, sizeof why);
 	if (mode && !strcmp(mode, "on")) on = 1;
 	else if (mode && !strcmp(mode, "off")) on = 0;
-	else on = !kb;                       /* auto: the pad stands in for a mouse when no keyboard is plugged in */
+	else { on = 1; auto_off = 1; }       /* auto: on at the start, whatever is plugged in.  A cabinet may always have a keyboard
+	                                      * attached (the first auto rule, "off when a USB keyboard exists", left the pointer dead in the corner);
+	                                      * the pad switches itself off when a key that is no cabinet button is typed (see the filter). */
+#ifdef VULTURE_TEST
+	if (mutant == 8 && auto_off) on = 0;           /* auto starts off: the cabinet-only start is dead again */
+#endif
 	pad_reset(&pad, on);
 	profile_on = env_int("VULTURE_PROFILE", 0);
 
-	fprintf(stderr, "pad: %s (VULTURE_PAD=%s; %s)\n", on ? "on: arrows move the pointer, A left click, B right click, Select Escape, Start+D quit" :
+	fprintf(stderr, "pad: %s (VULTURE_PAD=%s; %s)\n", on ? (auto_off ? "on (until a keyboard key is typed): arrows move the pointer, A left click, B right click, Select Escape, Start+D quit" : "on: arrows move the pointer, A left click, B right click, Select Escape, Start+D quit") :
 	        "off: keys go to the game as they are", mode ? mode : "auto", why);
 
 	padlock = SDL_CreateMutex();
@@ -288,7 +297,7 @@ void vulture_pandory_display(SDL_Surface *screen)
 	const SDL_VideoInfo *vi = SDL_GetVideoInfo();
 	int dw = vi ? vi->current_w : 0, dh = vi ? vi->current_h : 0;
 
-	if (screen) { ptr_w = screen->w; ptr_h = screen->h; ptr_x = ptr_w / 2; ptr_y = ptr_h / 2; }
+	if (screen) { ptr_w = screen->w; ptr_h = screen->h; ptr_x = ptr_w / 2; ptr_y = ptr_h / 2; SDL_WarpMouse((Uint16)ptr_x, (Uint16)ptr_y); }   /* the pointer starts in the middle, not in the corner */
 	/* sdl12-compat puts the window on the whole display and scales the game's picture (aspect kept) when the sizes differ.
 	 * The game keeps its own size: nothing is drawn bigger on the CPU. */
 	if (dw > 0 && dh > 0 && screen) {
@@ -331,6 +340,15 @@ int vulture_pandory_filter(SDL_Event *e)
 
 	switch (act) {
 	case PAD_PASS:
+		if (auto_off && pad.active && e->type == SDL_KEYDOWN) {
+			/* a key that is no cabinet button, typed by a person (not our own hero keys, which are keypad keys): a real keyboard is in use */
+			int s = (int)e->key.keysym.sym;
+			if (!(s >= SDLK_KP0 && s <= SDLK_KP9)) {
+				SDL_LockMutex(padlock); pad_reset(&pad, 0); SDL_UnlockMutex(padlock);
+				hero_mode = 0;
+				fprintf(stderr, "pad: off, a keyboard key (%d) was typed; the keys go to the game as they are\n", s);
+			}
+		}
 		return 0;
 	case PAD_NONE:
 		vulture_test_note("used", e->key.keysym.sym, e->type == SDL_KEYDOWN);
@@ -350,6 +368,26 @@ int vulture_pandory_filter(SDL_Event *e)
 		e->key.keysym.sym = SDLK_ESCAPE; e->key.keysym.unicode = 27; e->key.keysym.mod = KMOD_NONE;
 		vulture_test_note("escape", act == PAD_ESC_DOWN, 0);
 		return 1;
+	case PAD_CMD_KICK: case PAD_CMD_QUAFF: case PAD_CMD_ZAP: case PAD_CMD_PICKUP: case PAD_CMD_SEARCH: case PAD_CMD_APPLY: {
+		/* the command is the key NetHack knows it by: Ctrl-D, q, z.  Only while the map waits for a command; elsewhere it is used up. */
+		int ch = act == PAD_CMD_KICK ? 'd' : act == PAD_CMD_QUAFF ? 'q' : act == PAD_CMD_ZAP ? 'z' :
+		         act == PAD_CMD_PICKUP ? ',' : act == PAD_CMD_SEARCH ? 's' : 'a';
+		if (!vulture_pandory_map_focus
+#ifdef VULTURE_TEST
+		    && mutant != 6
+#endif
+		    ) {
+			vulture_test_note("used", e->key.keysym.sym, 1);
+			e->type = 0;
+			return 1;
+		}
+		memset(e, 0, sizeof *e);
+		e->type = SDL_KEYDOWN; e->key.state = SDL_PRESSED;
+		e->key.keysym.sym = (SDLKey)ch; e->key.keysym.unicode = ch;      /* ASCII: SDLK_d, q, z, comma, s, a are the same numbers */
+		e->key.keysym.mod = act == PAD_CMD_KICK ? KMOD_LCTRL : KMOD_NONE;
+		vulture_test_note("command", ch, 0);
+		return 0;                              /* rewritten, and still given to the game */
+	}
 	case PAD_TOGGLE:
 		hero_mode = !hero_mode;
 		fprintf(stderr, "pad: %s mode\n", hero_mode ? "hero (arrows step the hero)" : "pointer (arrows move the pointer)");
