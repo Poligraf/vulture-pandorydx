@@ -38,7 +38,7 @@ NAME=$(head -n 1 "$GAME_DIR/playername" 2>/dev/null | tr -cd 'A-Za-z0-9_-' | cut
 # an empty file named "nointro" in the game folder skips the studio movie
 VULTURE_INTRO=1; [ -e "$GAME_DIR/nointro" ] && VULTURE_INTRO=0
 export VULTURE_INTRO
-# VULTURE_PAD=on|off|auto: cabinet arrows and buttons as a mouse. auto = on unless a USB keyboard is plugged in.
+# VULTURE_PAD=on|off|auto: cabinet arrows and buttons as a mouse. auto = on at the start; a typed keyboard key (not a cabinet button) turns it off.
 # export VULTURE_PAD=on
 # VULTURE_PROFILE=1 logs how long the screen updates take (every 120). Remove the # to log it.
 VULTURE_PROFILE=1; export VULTURE_PROFILE

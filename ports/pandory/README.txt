@@ -10,15 +10,22 @@ START
 BEST WAY TO PLAY
   USB keyboard and USB mouse: plug them in before starting, the game behaves exactly like the PC version.
 
-CABINET ONLY (no keyboard plugged in): joystick and buttons are the mouse
+CABINET (joystick and buttons are the mouse; this is the start-up state, a keyboard or mouse can still be used)
   Arrows (player 2: PageUp, PageDown, Home, End)  move the pointer; the longer you hold, the faster it goes.
   A (P2: K)       left mouse button  (walk, choose, push buttons)
   B (P2: L)       right mouse button (the context menu of what is under the pointer)
   Select          Escape
   Start + D       leave the game (it asks "Save and quit?", answer with the pointer)
   C (P2: M)       switch between POINTER mode and HERO mode (see below)
-  E, F, Start alone: nothing.
-  With a USB keyboard plugged in the pad is off and every key goes to the game. VULTURE_PAD=on|off in the launcher forces it.
+  D (P2: N)       kick (then pick the direction)
+  E (P2: O)       quaff (then pick the potion)
+  F (P2: P)       zap (then pick the wand)
+  Start held + A (P2: K)  pick up      Start held + B (P2: L)  search / wait one turn      Start held + C (P2: M)  apply
+  These six commands work only while the map is waiting for a command; in a menu or question they do nothing.
+  Start alone: nothing.
+  The pad is on when the game starts, whatever is plugged in. The first key that is not a cabinet button (any other keyboard key,
+  Enter, Space...) switches it off for that run, and every key then goes to the game as on a PC. A USB mouse always works.
+  VULTURE_PAD=on|off in the launcher forces it either way. The pointer starts in the middle of the screen.
   HERO mode (press C once; press it again to go back): while the map is waiting for a command the arrows step the hero
   one square, in the direction you push on the screen (up goes up on the screen, diagonals work too). Hold to keep walking.
   Menus and questions always use the pointer, whatever the mode. A and B stay the mouse buttons. The mode is shown in vulture.log.
