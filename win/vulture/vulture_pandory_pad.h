@@ -75,8 +75,16 @@ static inline enum pad_action pad_key(struct pad_state *s, const struct pad_keys
 {
 	int idx, dir, meaning;
 
-	if (!s->active)
+	if (!s->active) {
+		/* keyboard mode: every key is the game's own, except that Start held + D still asks to quit, so the cabinet can always be left */
+		if (key == k->start || key == k->start2) {
+			if (down) s->start_held++; else if (s->start_held > 0) s->start_held--;
+			return PAD_PASS;
+		}
+		if (down && (key == k->d || key == k->d2) && s->start_held > 0)
+			return PAD_QUIT;
 		return PAD_PASS;
+	}
 
 	idx = pad_find(s, key);
 
@@ -148,6 +156,36 @@ static inline void pad_direction(const struct pad_state *s, int *dx, int *dy)
 {
 	*dx = (s->dirs[3] > 0) - (s->dirs[2] > 0);
 	*dy = (s->dirs[1] > 0) - (s->dirs[0] > 0);
+}
+
+/* Diagonal assist.  A cabinet stick closes and opens its two switches a few milliseconds apart, which makes a staircase when the
+ * pointer starts and a sideways jolt when it stops.  So: a single direction waits PAD_ASSIST_START ticks before moving (a second key
+ * arriving in that time makes it a diagonal), and a diagonal that loses one key keeps going diagonally for PAD_ASSIST_END ticks.
+ * Called once per tick with the keys' direction; returns the direction to move in. */
+#define PAD_ASSIST_START 2   /* ticks of 16 ms: 32 ms */
+#define PAD_ASSIST_END   3   /* 48 ms */
+struct pad_assist { int ldx, ldy, wait, grace, gdx, gdy; };
+
+static inline void pad_assist_tick(struct pad_assist *a, int dx, int dy, int *ox, int *oy)
+{
+	int diag = dx && dy, was_diag = a->ldx && a->ldy;
+
+	if (!dx && !dy) {                       /* everything released: stop at once, forget the grace */
+		a->wait = a->grace = 0;
+	} else if (diag) {
+		a->wait = 0; a->grace = PAD_ASSIST_END; a->gdx = dx; a->gdy = dy;
+	} else {
+		if (!a->ldx && !a->ldy)             /* a fresh single direction: give the second key time to arrive */
+			a->wait = PAD_ASSIST_START;
+		if (was_diag) a->grace = PAD_ASSIST_END;
+	}
+	a->ldx = dx; a->ldy = dy;
+
+	*ox = dx; *oy = dy;
+	if ((dx || dy) && a->wait > 0) { a->wait--; *ox = *oy = 0; return; }
+	if (dx != 0 && dy == 0 && a->grace > 0 && a->gdx == dx) { a->grace--; *ox = a->gdx; *oy = a->gdy; }
+	else if (dy != 0 && dx == 0 && a->grace > 0 && a->gdy == dy) { a->grace--; *ox = a->gdx; *oy = a->gdy; }
+	else if (a->grace > 0 && (dx || dy)) a->grace = 0;   /* the other axis was let go and another taken: a new direction */
 }
 
 /* pointer speed in pixels per 16 ms tick after the arrows were held for held_ms: slow to place it exactly, fast to cross the screen */

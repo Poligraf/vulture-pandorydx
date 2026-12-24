@@ -18,6 +18,14 @@ CABINET ONLY (no keyboard plugged in): joystick and buttons are the mouse
   Start + D       leave the game (it asks "Save and quit?", answer with the pointer)
   C, E, F, Start alone: nothing.
   With a USB keyboard plugged in the pad is off and every key goes to the game. VULTURE_PAD=on|off in the launcher forces it.
+  Diagonals: the pointer waits a moment (1/30 s) before it starts, so both stick directions can arrive, and keeps a diagonal for
+  a moment when one direction is let go first. This evens out a stick that closes its two switches a little apart.
+
+HOW TO LEAVE THE GAME
+  Cabinet buttons (also with a keyboard plugged in): hold Start (1, player 2: 2) and press D (player 2: N). The game asks
+  "Save and quit?": click yes (A on the yes button) to save and leave, no (or Select) to go on.
+  Keyboard: Shift+S, then y. (A plain keyboard 1 held with d does the same as Start + D; avoid it when typing.)
+  With the mouse: click the gear/wrench icon at the bottom right of the screen and choose the quit entry.
   Not confirmed on the device yet: the layout above is a proposal.
 
 PICTURE

@@ -24,9 +24,12 @@ USB keyboard and mouse play as on the PC. When no USB keyboard is found, the cab
 | Start 1 (P2 2) held + D (P2 N) | quit ("Save and quit?") |
 | C, E, F, M, O, P, Start alone | nothing |
 
+Start held + D also quits when a USB keyboard is plugged in (the rest of the pad is off then). Diagonal assist: a single direction waits 32 ms for a second key, and a diagonal lasts 48 ms after one key is released.
+
 ## Tests (host, PC SDL; `sh ports/pandory/tests/build_host.sh --test` first)
 
 * `tests/buttons_test.sh`: every cabinet button through the game's input path for both players; `MUTANT=1|2|3` must FAIL.
+* `tests/pad_unit_test.c`: the pure pad logic (assist, chords); build with `cc -I../../../win/vulture`; mutants by editing a copy of the header must fail.
 * `tests/keyboard_test.sh`: with a keyboard, A and B stay the game's own keys; with the pad on they only make mouse buttons.
 
 ## Resolutions

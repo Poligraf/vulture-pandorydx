@@ -177,6 +177,8 @@ static int test_filter(SDL_Event *e)
 }
 #endif
 
+static struct pad_assist assist;
+
 static Uint32 pad_tick(Uint32 interval, void *param)
 {
 	int dx, dy, step, nx, ny;
@@ -187,6 +189,7 @@ static Uint32 pad_tick(Uint32 interval, void *param)
 
 	SDL_LockMutex(padlock);
 	pad_direction(&pad, &dx, &dy);
+	pad_assist_tick(&assist, dx, dy, &dx, &dy);
 	if (dx || dy) {
 		if (!moving) { moving = 1; held_since = now; }
 		step = pad_speed((int)(now - held_since));
