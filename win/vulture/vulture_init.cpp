@@ -129,6 +129,11 @@ void vulture_show_darkarts_intro(void)
   std::string fname;
   int quit = 0;
   
+#ifdef VULTURE_PANDORY
+  /* VULTURE_INTRO=0 skips the studio movie (the launcher sets it when a file named nointro is in the game folder) */
+  if (getenv("VULTURE_INTRO") && !strcmp(getenv("VULTURE_INTRO"), "0"))
+    return;
+#endif
   fname = vulture_make_filename(V_MOVIE_DIRECTORY, "", "darkarts.ogv");
 
   decoder = THEORAPLAY_startDecodeFile(fname.c_str(), 30, THEORAPLAY_VIDFMT_IYUV);
@@ -298,6 +303,7 @@ void vulture_show_darkarts_intro(void)
                   break;
   
               case SDL_KEYDOWN:
+              case SDL_MOUSEBUTTONDOWN:
                   quit = 1;
                   break;
           } // switch

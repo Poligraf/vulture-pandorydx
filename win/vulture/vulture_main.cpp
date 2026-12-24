@@ -539,6 +539,9 @@ void vulture_putstr(int winid, int attr, const char *str)
 
 	if (!str)
 		return;
+#ifdef VULTURE_TEST
+	fprintf(stderr, "TEST: message: %s\n", str);
+#endif
 
 	/* Display error messages immediately */
 	if (winid == WIN_ERR) {
@@ -651,8 +654,14 @@ char vulture_yn_function(const char *ques, const char *choices, CHAR_P defchoice
 	else
 		win = new anykeydialog(ROOTWIN, ques);
 
+#ifdef VULTURE_TEST
+	fprintf(stderr, "TEST: question open: %s\n", ques);
+#endif
 	/* get input for our window */
 	vulture_event_dispatcher(&response, V_RESPOND_CHARACTER, win);
+#ifdef VULTURE_TEST
+	fprintf(stderr, "TEST: question answered: %s -> %c\n", ques, response ? response : '?');
+#endif
 
 	/* clean up */
 	delete win;
@@ -945,4 +954,79 @@ void vulture_cliparound(int x, int y) {}
 
 #ifdef POSITIONBAR
 void vulture_update_positionbar(char *features) {}
+#endif
+
+
+#ifdef VULTURE_TEST
+/* host test builds only (see vulture_pandory.cpp): the game's own state, and where on the screen things are */
+void vulture_test_state(void)
+{
+	static int lx = -1, ly = -1, lturn = -1, lmenu = -1;
+	if (lx != u.ux || ly != u.uy || lturn != moves) {
+		lx = u.ux; ly = u.uy; lturn = moves;
+		fprintf(stderr, "TEST: hero %d %d turn %ld\n", u.ux, u.uy, (long)moves);
+	}
+}
+
+int vulture_test_hero_ready(void)
+{
+	/* the hero is placed and the map is up */
+	return u.ux > 0 && levwin != NULL && ROOTWIN != NULL;
+}
+
+static window *test_find_button(window *w, char accel)
+{
+	window *c, *r;
+	if (!w) return NULL;
+	if (w->get_wintype() == V_WINTYPE_BUTTON && w->visible &&
+	    (w->accelerator == accel || (!w->caption.empty() && tolower((unsigned char)w->caption[0]) == accel)))
+		return w;
+	for (c = w->first_child; c; c = c->sib_next)
+		if ((r = test_find_button(c, accel)) != NULL) return r;
+	return NULL;
+}
+
+int vulture_test_target(const char *name, int *x, int *y)
+{
+	point m, mp;
+	if (!strcmp(name, "hero_free") && levwin) {
+		/* the first neighbouring square the hero can step on (the level is random, so the test asks the game) */
+		static const int d[8][2] = {{1,0},{-1,0},{0,-1},{0,1},{1,1},{-1,1},{1,-1},{-1,-1}};
+		int i;
+		for (i = 0; i < 8; i++) {
+			int nx = u.ux + d[i][0], ny = u.uy + d[i][1];
+			if (isok(nx, ny) && ACCESSIBLE(levl[nx][ny].typ) && !m_at(nx, ny) && !(d[i][0] && d[i][1] && IS_DOOR(levl[u.ux][u.uy].typ))
+			    && !(d[i][0] && d[i][1] && IS_DOOR(levl[nx][ny].typ))) {
+				mp.x = nx; mp.y = ny;
+				m = levwin->map_to_mouse(mp);
+				*x = m.x; *y = m.y;
+				fprintf(stderr, "TEST: free square %d %d\n", nx, ny);
+				return 1;
+			}
+		}
+		return 0;
+	}
+	if (!strncmp(name, "hero", 4) && levwin) {
+		mp.x = u.ux; mp.y = u.uy;
+		if (name[4] == '_') {
+			switch (name[5]) { case 'e': mp.x++; break; case 'w': mp.x--; break; case 'n': mp.y--; break; case 's': mp.y++; break; }
+		}
+		m = levwin->map_to_mouse(mp);
+		*x = m.x; *y = m.y;
+		return 1;
+	}
+	if (!strncmp(name, "button_", 7) && ROOTWIN) {
+		window *b = test_find_button(ROOTWIN, name[7]);
+		if (!b) {
+			static int dumped; window *c;
+			if (dumped++ % 200 == 0) { fprintf(stderr, "TEST: no button %c; windows under root:", name[7]); for (c = ROOTWIN->first_child; c; c = c->sib_next) fprintf(stderr, " [type %d vis %d acc %d]", (int)c->get_wintype(), c->visible, c->accelerator); fprintf(stderr, "\n");
+				for (c = ROOTWIN->last_child; c && c->first_child == NULL; c = c->sib_prev) ;
+				if (c) { window *k; fprintf(stderr, "TEST: last dialog children:"); for (k = c->first_child; k; k = k->sib_next) fprintf(stderr, " [type %d vis %d acc %d cap %s]", (int)k->get_wintype(), k->visible, k->accelerator, k->caption.c_str()); fprintf(stderr, "\n"); } }
+			return 0;
+		}
+		*x = b->abs_x + b->w / 2; *y = b->abs_y + b->h / 2;
+		return 1;
+	}
+	return 0;
+}
 #endif

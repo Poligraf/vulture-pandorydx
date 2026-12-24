@@ -29,6 +29,9 @@ Requires SDL 1.1 or newer.
 #include "winclass/levelwin.h"
 
 #include "date.h"
+#ifdef VULTURE_PANDORY
+#include "vulture_pandory.h"
+#endif
 
 
 /* Definitions */
@@ -182,8 +185,13 @@ static void vulture_set_fullscreen(void)
 	int bestmode = 0;
 	int i;
 
+#ifdef VULTURE_PANDORY
+	/* the game keeps the size of the configuration; sdl12-compat scales it on the GPU to whatever the display is */
+	modes = (SDL_Rect **)-1;
+#else
 	/* Get available fullscreen/hardware modes */
 	modes = SDL_ListModes(NULL, SDL_FULLSCREEN);
+#endif
 
 	/* Check if our resolution is restricted */
 	if(modes == (SDL_Rect **)-1){
@@ -232,7 +240,11 @@ int vulture_handle_global_event(SDL_Event * event)
 	static int quitting = 0;
 	static int need_kludge = 0;
 	static point actual_winsize = {0,0};
-	
+
+#ifdef VULTURE_PANDORY
+	/* cabinet keys become mouse buttons / Escape / quit before anything else looks at the event */
+	vulture_pandory_filter(event);
+#endif
 	/* blarg. see the SDL_VIDEORESIZE case */
 	if (need_kludge &&
 		(actual_winsize.x != vulture_opts.width ||
@@ -288,7 +300,11 @@ int vulture_handle_global_event(SDL_Event * event)
 						dosave();
 						break;
 					case 'n':
+#ifndef VULTURE_PANDORY
+						/* (upstream queues an Escape here; nothing reads it until the next prompt, which then answers itself:
+						 * after cancelling "Save and quit?" the next question was answered at once) */
 						vulture_eventstack_add('\033', -1, -1, V_RESPOND_CHARACTER);
+#endif
 						break;
 					default:
 						break;
@@ -441,6 +457,9 @@ void vulture_enter_graphics_mode()
 		exit(1);
 	}
 
+#ifdef VULTURE_PANDORY
+	vulture_pandory_init();
+#endif
 	/* Initialize the event handlers */
 	atexit(SDL_Quit);
 	/* Filter key, mouse and quit events */
@@ -464,6 +483,10 @@ void vulture_enter_graphics_mode()
 		vulture_sdl_error(__FILE__, __LINE__, "Could not initialize video mode");
 		exit(1);
 	}
+
+#ifdef VULTURE_PANDORY
+	vulture_pandory_display(vulture_screen);
+#endif
 
 	/* Don't show double cursor */
 	SDL_ShowCursor(SDL_DISABLE);
@@ -508,7 +531,15 @@ void vulture_refresh_region
 	rect.w = ((x2 >= vulture_screen->w) ? vulture_screen->w - 1 : x2) - rect.x + 1;
 	rect.h = ((y2 >= vulture_screen->h) ? vulture_screen->h - 1 : y2) - rect.y + 1;
 
+#ifdef VULTURE_PANDORY
+	{
+		Uint32 t0 = SDL_GetTicks();
+		SDL_UpdateRects(vulture_screen, 1, &rect);
+		vulture_pandory_refresh_time(SDL_GetTicks() - t0);
+	}
+#else
 	SDL_UpdateRects(vulture_screen, 1, &rect);
+#endif
 }
 
 

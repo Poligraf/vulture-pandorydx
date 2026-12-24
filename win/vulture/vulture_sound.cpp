@@ -12,6 +12,9 @@
 #include "vulture_gen.h"
 #include "vulture_sound.h"
 #include "vulture_opt.h"
+#ifdef VULTURE_PANDORY
+#include "vulture_pandory.h"
+#endif
 
 /*******************************************************************/
 
@@ -57,7 +60,11 @@ void vulture_init_sound(void)
 		return;
 	}
 
+#ifdef VULTURE_PANDORY
+	if (vulture_pandory_open_audio(44100, AUDIO_S16SYS, 2, 4096) < 0) {
+#else
 	if (Mix_OpenAudio(44100, AUDIO_S16SYS, 2, 4096) < 0) {
+#endif
 		vulture_opts.play_effects = 0;
 		vulture_opts.play_music = 0;
 		vulture_sound_inited = 0;
